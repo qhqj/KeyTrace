@@ -33,12 +33,20 @@ struct KeyMap: View {
               + String(format: "%.2f s", Double(info.heldMS) / 1000)
           VStack(spacing: max(0, unit * 0.045)) {
             if p.legends != 0 && (!miniature || unit >= 12) {
-              Text(name).font(
-                .system(
-                  size: miniature ? min(8, unit * 0.42) : (name.count > 2 ? size * 0.87 : size),
-                  weight: .medium)
-              )
-              .lineLimit(1).minimumScaleFactor(0.5)
+              if !miniature, !p.windows, p.legends == 2, let icon = key.alternate {
+                HStack(spacing: 2) {
+                  Text(name).font(.system(size: size * 0.83, weight: .medium)).lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                  Image(systemName: icon).font(.system(size: size * 0.72, weight: .medium))
+                }
+              } else {
+                Text(name).font(
+                  .system(
+                    size: miniature ? min(8, unit * 0.42) : (name.count > 2 ? size * 0.87 : size),
+                    weight: .medium)
+                )
+                .lineLimit(1).minimumScaleFactor(0.5)
+              }
             }
             if !miniature && p.legend != 0 && (key.h >= 0.7 || p.legends == 0) {
               let countText = p.legend == 1 ? number(hits) : percent(hits, total)

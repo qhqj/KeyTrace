@@ -1,3 +1,4 @@
+import AppKit
 import Carbon
 import CoreGraphics
 import Foundation
@@ -17,6 +18,11 @@ private let rows = [
 func testAir01(_ board: Board) {
   let caps = board.keys.sorted { ($0.y, $0.x) < ($1.y, $1.x) }
   let usages = rows.flatMap { $0 }
+  for cap in caps {
+    if let icon = cap.alternate {
+      precondition(NSImage(systemSymbolName: icon, accessibilityDescription: nil) != nil)
+    }
+  }
   precondition(caps.count == 84 && usages.count == 84)
   for (index, row) in rows.enumerated() {
     let line = caps.filter { $0.y == Double(index) }
@@ -86,6 +92,22 @@ func testAir01(_ board: Board) {
     precondition(result.keys[code]?.count == 1)
     precondition(result.keys[code]?.releases == (code == kVK_CapsLock ? 0 : 1))
   }
+  for media in [0, 1, 2, 3, 7, 16, 17, 18, 19, 20] {
+    for state in [0x0a00, 0x0a00, 0x0a01, 0x0b00] {
+      let event = NSEvent.otherEvent(
+        with: .systemDefined, location: .zero, modifierFlags: [],
+        timestamp: 0, windowNumber: 0, context: nil, subtype: 8, data1: media << 16 | state,
+        data2: -1)!
+      precondition(monitor.synthetic(CGEventType(rawValue: 14)!, event.cgEvent!))
+    }
+  }
+  var media = Metrics()
+  for m in counter.drain().values { media.add(m) }
+  let projected = board.projected(media)
+  precondition(projected.presses == 10 && projected.repeats == 10)
+  precondition(projected.keys[kVK_F7]?.count == 2 && projected.keys[kVK_F9]?.count == 2)
+  precondition(projected.keys[kVK_F12]?.count == 1 && projected.keys[kVK_F10]?.releases == 1)
+  print("PASS unposted media events including duplicate down, separate repeat and release")
   monitor.stop()
   print("PASS 82 unposted Air 01 Quartz keys, duplicate downs, 74 repeats, 81 releases")
 }

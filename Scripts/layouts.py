@@ -45,7 +45,10 @@ def layout(idx,ident,name):
                 aliases={'F1':[259],'F2':[258],'F7':[274,276],'F8':[272],
                          'F9':[273,275],'F10':[263,74],'F11':[257,73],'F12':[256,72]}
                 if k in aliases: cap['aliases']=aliases[k]
-                if k in functions: cap['alternate']=['☀−','☀+','▤','⌕','mic','☾','◀◀','▸Ⅱ','▶▶','◁×','◁−','◁+'][int(k[1:])-1]
+                if k in functions: cap['alternate']=[
+                    'sun.min','sun.max','rectangle.3.group','magnifyingglass','mic','moon',
+                    'backward.end.fill','playpause.fill','forward.end.fill',
+                    'speaker.slash.fill','speaker.wave.1.fill','speaker.wave.3.fill'][int(k[1:])-1]
             keys.append(cap)
             x+=w
     apple=ident in ('magic','macbook','jis','iso')

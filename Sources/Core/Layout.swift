@@ -14,7 +14,6 @@ struct Cap: Codable, Hashable, Identifiable {
     if let symbol = Self.shifted[code], base == symbol.first || base == symbol.second {
       return symbol.first + " " + symbol.second
     }
-    if let alternate, !windows { return base + " " + alternate }
     return base
   }
   private static let shifted: [Int: (first: String, second: String)] = {
@@ -45,7 +44,7 @@ struct Board: Codable, Identifiable, Hashable {
     else { return false }
     var taken = Set(keys.map(\.code))
     for (i, k) in keys.enumerated() {
-      guard (k.alternate?.count ?? 0) <= 12, (k.aliases?.count ?? 0) <= 12 else { return false }
+      guard (k.alternate?.count ?? 0) <= 48, (k.aliases?.count ?? 0) <= 12 else { return false }
       for alias in k.aliases ?? [] {
         guard (0..<512).contains(alias), taken.insert(alias).inserted else { return false }
       }

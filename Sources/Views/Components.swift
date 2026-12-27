@@ -92,6 +92,7 @@ struct HourChart: View {
   @ViewState private var hover: Int?
   private var ticks: [Int] { mini ? [0, 6, 12, 18, 24] : [0, 4, 8, 12, 16, 20, 24] }
   private var maximum: Int { max(1, values.max() ?? 0) }
+  private var single: Bool { !mini && values.filter({ $0 > 0 }).count == 1 }
 
   var body: some View {
     Chart {
@@ -103,6 +104,14 @@ struct HourChart: View {
           )
           .foregroundStyle(tint.opacity(hover == i || values[i] == maximum ? 1 : 0.68))
           .cornerRadius(mini ? 1.5 : 3)
+          .annotation(
+            position: .top, spacing: 4, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)
+          ) {
+            if single && hover == nil {
+              Text(String(format: "%02d:00", i) + " · " + number(values[i]))
+                .font(.caption.weight(.medium).monospacedDigit()).foregroundStyle(tint)
+            }
+          }
           .accessibilityLabel(String(format: "%02d:00 – %02d:00", i, i + 1))
         }
       }
@@ -119,7 +128,7 @@ struct HourChart: View {
       }
     }
     .chartXScale(domain: 0.0...24.0, range: .plotDimension(padding: 0))
-    .chartYScale(domain: 0...max(4, Int(ceil(Double(maximum) * 1.12))))
+    .chartYScale(domain: 0...max(4, Int(ceil(Double(maximum) * (single ? 1.36 : 1.12)))))
     .chartXAxis {
       AxisMarks(values: Array(0...24)) { value in
         if let hour = value.as(Int.self) {
