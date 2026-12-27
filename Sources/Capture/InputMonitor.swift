@@ -114,6 +114,12 @@ final class InputMonitor: @unchecked Sendable {
     }
     return !flag
   }
+  #if QA
+    func synthetic(_ type: CGEventType, _ event: CGEvent) {
+      precondition(port == nil)
+      receive(type, event)
+    }
+  #endif
   private func receive(_ type: CGEventType, _ event: CGEvent) {
     if type == .tapDisabledByUserInput {
       revoke()

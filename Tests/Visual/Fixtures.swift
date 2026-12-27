@@ -6,6 +6,10 @@ import SwiftUI
 @MainActor func runQA(_ m: Model, open: @escaping (Page) -> NSWindow) {
   let dir = m.directory
   precondition(dir.lastPathComponent.hasPrefix("qa."))
+  if ProcessInfo.processInfo.environment["KEYTRACE_BENCH"] == "1" {
+    Bench(m).run()
+    return
+  }
   let today = Civil.day(Date())
   let start = Civil.move(today, -365)
   var rows: [Hour: Metrics] = [:]

@@ -7,7 +7,8 @@ archs="arm64 x86_64"
 if [[ "${1:-}" = "qa" ]]; then
   APP=".build/KeyTraceQA.app"
   FLAGS=(-D QA -Onone)
-  FILES+=(Tests/Visual/Fixtures.swift)
+  FILES+=(Tests/Visual/*.swift)
+  if [[ "${KEYTRACE_BENCH:-}" = 1 ]]; then FLAGS=(-D QA -O -whole-module-optimization); fi
   archs="$(uname -m)"
 elif [[ "${1:-}" = "native" ]]; then
   archs="$(uname -m)"
