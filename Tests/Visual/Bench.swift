@@ -6,6 +6,7 @@ import Darwin
   let model: Model
   let adapter: InputMonitor
   var tick = 0
+  var secureMotion = 0, securePress = 0
   var timer: Timer?
   private var cpu = 0.0
   private var start = 0.0
@@ -52,9 +53,9 @@ import Darwin
         sample("idle")
         timer = Timer.scheduledTimer(withTimeInterval: 0.008, repeats: true) { [self] _ in
           MainActor.assumeIsolated {
-            adapter.synthetic(.mouseMoved, motion)
+            if !adapter.synthetic(.mouseMoved, motion) { secureMotion += 1 }
             if tick % 25 == 0 {
-              adapter.synthetic(.keyDown, key)
+              if !adapter.synthetic(.keyDown, key) { securePress += 1 }
               adapter.synthetic(.keyUp, key)
             }
             tick += 1
@@ -68,8 +69,11 @@ import Darwin
           let presses = rows.reduce(0) { $0 + $1.totals.presses }
           let points = rows.reduce(0.0) { $0 + $1.totals.distance }
           print("motion events \(tick), presses \(presses), points \(points)")
+          print("Secure Input excluded", secureMotion, "motions and", securePress, "presses")
           fflush(stdout)
-          precondition(presses == (tick + 24) / 25 && points == Double(tick * 5))
+          precondition(
+            presses > 0 && presses + securePress == (tick + 24) / 25
+              && points == Double((tick - secureMotion) * 5))
           model.running = false
           NSApp.terminate(nil)
         }
