@@ -7,20 +7,20 @@ import UniformTypeIdentifiers
   let directory: URL
   private let preferencesURL: URL
   let store: Store
-  let counter = Counter()
-  private var capture: InputMonitor?
+  let link: InterfaceLink?
+  private var refreshing = false
+  private var timer: Timer?
+  private var started = false
+  var quit: () -> Void = {}
   private var dirty: [Hour: Metrics] = [:]
-  private var session: [Hour: Metrics] = [:]
+  private var session = LiveSession()
   private var lastDay = Civil.day(Date())
-  private var timers: [Timer] = []
-  private var started = false, sleeping = false, suspended = false
   private var wasWindow = false, wasPanel = false
   var visible: Bool { wasWindow || wasPanel }
   var localizeMenu: () -> Void = {}
-  var updateStatus: () -> Void = {}
   var openWindow: (Page) -> Void = { _ in }
   @Published var prefs: Preferences {
-    didSet { if started && oldValue != prefs { apply(oldValue) } }
+    didSet { if started && !refreshing && oldValue != prefs { apply(oldValue) } }
   }
   @Published var boards: [Board]
   @Published var page: Page = .overview { didSet { reload() } }
@@ -55,7 +55,8 @@ import UniformTypeIdentifiers
   }
   func t(_ zh: String, _ en: String) -> String { prefs.t(zh, en) }
 
-  init(directory: URL, resources: URL) throws {
+  init(directory: URL, resources: URL, link: InterfaceLink? = nil) throws {
+    self.link = link
     self.directory = directory
     try FileManager.default.createDirectory(
       at: directory, withIntermediateDirectories: true,
@@ -72,25 +73,39 @@ import UniformTypeIdentifiers
     store = try Store(path: directory.appendingPathComponent("Statistics.sqlite").path)
     welcome = !p.accepted
   }
+
   func start() {
     started = true
     applyAppearance()
-    checkPermission()
-    counter.configure(prefs.rules)
-    prune()
-    if prefs.enabled && prefs.accepted && authorized { listen() }
     reload()
-    schedule()
   }
-  func checkPermission() { authorized = CGPreflightListenEventAccess() }
-  func consent() {
-    prefs.accepted = true
-    welcome = false
-    if !CGPreflightListenEventAccess() { _ = CGRequestListenEventAccess() }
-    checkPermission()
-    if authorized {
-      resume()
+  @discardableResult private func sync(_ action: Action) -> Update? {
+    guard let update = link?.request(action, device: device) else { return nil }
+    if running != update.running { running = update.running }
+    if secure != update.secure { secure = update.secure }
+    if authorized != update.authorized { authorized = update.authorized }
+    if kpm != update.rate { kpm = update.rate }
+    if globalRate != update.globalRate { globalRate = update.globalRate }
+    if prefs.accepted != update.accepted || prefs.enabled != update.enabled {
+      refreshing = true
+      prefs.accepted = update.accepted
+      prefs.enabled = update.enabled
+      refreshing = false
+    }
+    if let failure = update.failure { message = failure }
+    if let pending = update.pending {
+      dirty = pending
+      session = update.live ?? LiveSession()
     } else {
+      collect(update.delta)
+    }
+    return update
+  }
+  func checkPermission() { sync(.check) }
+  func consent() {
+    sync(.consent)
+    welcome = false
+    if !authorized {
       page = .settings
       permissionSettings()
     }
@@ -102,112 +117,21 @@ import UniformTypeIdentifiers
       NSWorkspace.shared.open(url)
     }
   }
-  func pause() {
-    disconnect()
-    prefs.enabled = false
-    save()
-    pulse()
-  }
+
+  func pause() { sync(.pause) }
   func resume() {
-    guard prefs.accepted else {
-      welcome = true
-      return
-    }
-    checkPermission()
-    guard authorized else {
-      welcome = true
-      return
-    }
-    prefs.enabled = true
-    listen()
-    schedule()
-  }
-  private func listen() {
-    guard capture == nil, prefs.enabled, prefs.accepted, !sleeping, !suspended, authorized else {
-      return
-    }
-    let tap = InputMonitor(counter)
-    capture = tap
-    tap.onSecure = { [weak self, weak tap] state in
-      DispatchQueue.main.async {
-        guard let self, self.capture === tap else { return }
-        self.secure = state
-        self.updateStatus()
-      }
-    }
-    tap.onRevoked = { [weak self, weak tap] in
-      DispatchQueue.main.async {
-        guard let self, self.capture === tap else { return }
-        self.pause()
-        self.checkPermission()
-        self.message = self.t(
-          "监听已停止。请检查输入监控权限后手动恢复。", "Monitoring stopped. Check Input Monitoring and resume manually."
-        )
-      }
-    }
-    if tap.start(mouse: prefs.mouse, perDevice: prefs.physical, consent: prefs.accepted) {
-      running = true
-    } else {
-      capture = nil
-      prefs.enabled = false
-      message = t("无法启动监听，请检查系统权限并重新打开应用。", "Unable to start. Check Input Monitoring and relaunch.")
-    }
-    updateStatus()
-  }
-  private func disconnect() {
-    capture?.stop()
-    capture = nil
-    running = false
-    secure = false
-    updateStatus()
-  }
-  func sleep(_ value: Bool, sessionLock: Bool = false) {
-    if sessionLock { suspended = value } else { sleeping = value }
-    if value {
-      disconnect()
-      save()
-    } else {
-      checkPermission()
-      listen()
-      reload()
-    }
-    schedule()
-  }
-  func clockChanged() {
-    counter.interrupt()
-    save()
-    lastDay = Civil.day(Date())
-    prune()
-    reload()
-  }
-  func shutdown() {
-    disconnect()
-    timers.forEach { $0.invalidate() }
-    save()
+    sync(.resume)
+    if !prefs.accepted || !authorized { welcome = true }
   }
   private func apply(_ old: Preferences) {
-    do { try JSONEncoder().encode(prefs).write(to: preferencesURL, options: .atomic) } catch {
-      message = t("偏好设置保存失败", "Could not save preferences")
-    }
-    counter.configure(prefs.rules)
-    if old.dock != prefs.dock || old.appearance != prefs.appearance { applyAppearance() }
+    sync(.configure(prefs))
+    if old.appearance != prefs.appearance { applyAppearance() }
     if old.en != prefs.en { localizeMenu() }
-    if running && (old.mouse != prefs.mouse || old.physical != prefs.physical) {
-      disconnect()
-      listen()
-    }
-    if old.retention != prefs.retention {
-      save()
-      prune()
-      reload()
-    }
-    schedule()
-    updateStatus()
+    if old.retention != prefs.retention { reload() }
   }
   func applyAppearance() {
     NSApp.appearance =
       prefs.appearance == 0 ? nil : NSAppearance(named: prefs.appearance == 1 ? .aqua : .darkAqua)
-    NSApp.setActivationPolicy(prefs.dock ? .regular : .accessory)
   }
   func setLogin(_ value: Bool) {
     do {
@@ -230,32 +154,17 @@ import UniformTypeIdentifiers
       annual = Summary()
       view = Summary()
     }
-    if window == true { reload() }
-    if visible {
-      checkPermission()
-      pulse()
+
+    timer?.invalidate()
+    guard visible else { return }
+    if window == true || panel == true { reload() }
+    checkPermission()
+    timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.pulse() }
     }
-    schedule()
+    timer?.tolerance = 0.14
   }
-  private func schedule() {
-    timers.forEach { $0.invalidate() }
-    timers.removeAll()
-    func every(_ interval: Double, _ body: @escaping @MainActor (Model) -> Void) {
-      let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
-        MainActor.assumeIsolated { if let self { body(self) } }
-      }
-      timer.tolerance = interval * 0.15
-      timers.append(timer)
-    }
-    if !sleeping && !suspended {
-      if running || !dirty.isEmpty { every(Double(prefs.interval)) { $0.save() } }
-      if visible || (running && prefs.menu != 0) {
-        every(visible || prefs.menu == 2 || prefs.showKPM ? 1 : 5) { $0.pulse() }
-      }
-    }
-  }
-  private func collect() {
-    let changes = counter.drain()
+  private func collect(_ changes: [Hour: Metrics]) {
     guard !changes.isEmpty else { return }
     var now = today
     var current = view
@@ -265,8 +174,6 @@ import UniformTypeIdentifiers
     let selected = range
     let prior = Civil.preceding(selected)
     for (slot, m) in changes {
-      dirty[slot, default: Metrics()].add(m)
-      session[slot, default: Metrics()].add(m)
       if slot.device == "all", slot.day == lastDay { now.include(slot, m) }
       if slot.device != "all" && !devices.contains(slot.device) { devices.append(slot.device) }
       guard slot.device == device && wasWindow else { continue }
@@ -284,40 +191,25 @@ import UniformTypeIdentifiers
     lifetime = life
     previous = prev
   }
+
   func pulse() {
-    if Civil.day(Date()) != lastDay { clockChanged() }
-    collect()
-    let rate = counter.rate(device)
-    if rate != kpm { kpm = rate }
-    let global = counter.rate()
-    if globalRate != global { globalRate = global }
-    if prefs.menu != 0 { updateStatus() }
+    if Civil.day(Date()) != lastDay { reload() }
+    sync(.tick)
   }
   private func persist() throws {
-    collect()
-    try store.save(dirty)
-    dirty.removeAll()
+    guard let reply = sync(.flush), reply.failure == nil else { throw StoreError.invalidArchive }
   }
-  func save() {
-    do { try persist() } catch {
-      message = t("统计保存失败，正在保留内存数据等待重试。", "Write failed. Changes remain in memory for retry.")
+  private func invalidate(_ range: ClosedRange<Int>, reset: Bool) throws {
+    guard let reply = sync(.invalidated(range, reset: reset)), reply.failure == nil else {
+      throw StoreError.invalidArchive
     }
-  }
-  private func prune() {
-    guard prefs.retention > 0 else { return }
-    let limit = Civil.move(lastDay, -prefs.retention)
-    do {
-      try store.erase(Civil.all.lowerBound...limit)
-      session = session.filter { $0.key.day > limit }
-      dirty = dirty.filter { $0.key.day > limit }
-    } catch { message = t("清理失败", "Retention cleanup failed") }
   }
   private func summary(_ range: ClosedRange<Int>, for id: String, live: Bool = false) throws
     -> Summary
   {
-    var result = Summary()
+    var result = try live ? session.read(store, device: id) : Summary()
     if !live { try store.scan(range, device: id) { result.include($0, $1) } }
-    for (slot, value) in (live ? session : dirty)
+    for (slot, value) in dirty
     where slot.device == id && (live || range.contains(slot.day)) {
       result.include(slot, value)
     }
@@ -332,22 +224,31 @@ import UniformTypeIdentifiers
   }
   func reload() {
     do {
-      today = try summary(lastDay...lastDay, for: "all")
-      view = try summary(range, for: device, live: period == .live)
-      if page == .year || page == .history {
-        annual = try summary(Civil.year(year), for: device)
-      } else if !annual.daily.isEmpty {
-        annual = Summary()
+
+      lastDay = Civil.day(Date())
+      // A periodic commit may overlap this read. Read the snapshot again if
+      // the committed generation changed, so no pending hour is added twice.
+      for _ in 0..<3 {
+        let stamp = sync(.snapshot(live: period == .live))?.version
+        today = try summary(lastDay...lastDay, for: "all")
+        view = try summary(range, for: device, live: period == .live)
+        if page == .year || page == .history {
+          annual = try summary(Civil.year(year), for: device)
+        } else if !annual.daily.isEmpty {
+          annual = Summary()
+        }
+        if page == .keyboard { lifetime = try metrics(Civil.all) }
+        if page == .history, let prior = Civil.preceding(range), period != .live {
+          previous = try metrics(prior)
+        } else {
+          previous = Metrics()
+        }
+        devices = Array(Set(try store.devices() + dirty.keys.map(\.device)).subtracting(["all"]))
+          .sorted()
+
+        if sync(.tick)?.version == stamp { return }
       }
-      if page == .keyboard { lifetime = try metrics(Civil.all) }
-      if page == .history, let prior = Civil.preceding(range), period != .live {
-        previous = try metrics(prior)
-      } else {
-        previous = Metrics()
-      }
-      devices = Array(Set(try store.devices() + dirty.keys.map(\.device)).subtracting(["all"]))
-        .sorted()
-      kpm = counter.rate(device)
+      throw StoreError.invalidArchive
     } catch { message = t("本地数据库读取失败", "Cannot read the local database") }
   }
   func show(day: Int) {
@@ -405,9 +306,9 @@ import UniformTypeIdentifiers
         pause()
         try persist()
         try store.restore(data)
-        session.removeAll()
+
+        try invalidate(Civil.all, reset: false)
         device = "all"
-        prune()
         reload()
       }
     } catch { message = t("文件无效，或无法完成导入。", "Invalid file or import failure.") }
@@ -434,10 +335,16 @@ import UniformTypeIdentifiers
     do {
       try persist()
       try store.erase(range)
-      session = session.filter { !range.contains($0.key.day) }
+
+      try invalidate(range, reset: all)
       if all {
         if login { setLogin(false) }
+
+        refreshing = true
         prefs = Preferences()
+        refreshing = false
+        applyAppearance()
+        localizeMenu()
         boards.removeAll { UUID(uuidString: $0.id) != nil }
         let folder = directory.appendingPathComponent("Layouts")
         if FileManager.default.fileExists(atPath: folder.path) {

@@ -6,10 +6,6 @@ import SwiftUI
 @MainActor func runQA(_ m: Model, open: @escaping (Page) -> NSWindow) {
   let dir = m.directory
   precondition(dir.lastPathComponent.hasPrefix("qa."))
-  if ProcessInfo.processInfo.environment["KEYTRACE_BENCH"] == "1" {
-    Bench(m).run()
-    return
-  }
   let today = Civil.day(Date())
   let start = Civil.move(today, -365)
   var rows: [Hour: Metrics] = [:]
@@ -26,7 +22,7 @@ import SwiftUI
       if random(7) < 2 { continue }
       var v = Metrics()
       let strength = 2 + random(hour < 9 || hour > 19 ? 3 : 13)
-      for k in board.keys {
+      for k in board.keys where !k.isFirmware && k.code != 63 {
         let frequent = [
           49: 42, 8: 17, 36: 13, 14: 31, 0: 27, 1: 19, 31: 25, 55: 22, 51: 23, 17: 19, 45: 16,
           2: 18,
@@ -108,6 +104,9 @@ import SwiftUI
     }
     m.page = pages[i]
     if i == 0 || i == 8 {
+      m.prefs.legends = i == 0 ? 2 : 1
+      window.contentView!.layoutSubtreeIfNeeded()
+      save(window.contentView!, i == 0 ? "dense-zh" : "dense-en")
       var sample = Summary()
       var item = Metrics()
       item.keys = [

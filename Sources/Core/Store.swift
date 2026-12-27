@@ -174,15 +174,19 @@ final class Store {
       }
     }
   }
-  func save(_ delta: [Hour: Metrics]) throws {
-    guard !delta.isEmpty else { return }
+  @discardableResult
+  func save(_ delta: [Hour: Metrics]) throws -> Set<Hour> {
+    guard !delta.isEmpty else { return [] }
+    var inserted = Set<Hour>()
     try transaction {
       for (slot, addition) in delta {
         var metric = try statement("SELECT metrics FROM cells WHERE day=? AND hour=? AND device=?")
         { s -> Metrics in
           try bind(s, slot)
           switch sqlite3_step(s) {
-          case SQLITE_DONE: return Metrics()
+          case SQLITE_DONE:
+            inserted.insert(slot)
+            return Metrics()
           case SQLITE_ROW: return try metrics(s, 0)
           default: throw failure
           }
@@ -191,6 +195,7 @@ final class Store {
         try put(slot, metric)
       }
     }
+    return inserted
   }
   func scan(
     _ range: ClosedRange<Int> = Civil.all, device: String? = nil,
@@ -247,5 +252,34 @@ final class Store {
       guard sqlite3_step(s) == SQLITE_DONE else { throw failure }
     }
     if range == Civil.all { try exec("VACUUM") }
+  }
+}
+
+/// Keep only identifiers of hours created by this run. The original counts of a
+/// partially used hour (e.g. after relaunch or a clock change) must not enter the
+/// live totals, so those few overlapping cells retain their session-only metrics.
+struct LiveSession: Codable {
+  private(set) var created: Set<Hour> = []
+  private(set) var overlapping: [Hour: Metrics] = [:]
+
+  mutating func committed(_ data: [Hour: Metrics], inserted: Set<Hour>) {
+    created.formUnion(inserted)
+    for (slot, m) in data where !created.contains(slot) {
+      overlapping[slot, default: Metrics()].add(m)
+    }
+  }
+  mutating func erase(_ range: ClosedRange<Int>) {
+    created = created.filter { !range.contains($0.day) }
+    overlapping = overlapping.filter { !range.contains($0.key.day) }
+  }
+  func read(_ store: Store, device: String) throws -> Summary {
+    var result = Summary()
+    if let first = created.map(\.day).min(), let last = created.map(\.day).max() {
+      try store.scan(first...last, device: device) { slot, m in
+        if created.contains(slot) { result.include(slot, m) }
+      }
+    }
+    for (slot, m) in overlapping where slot.device == device { result.include(slot, m) }
+    return result
   }
 }

@@ -206,7 +206,7 @@ struct StatusPanel: View {
           Image(systemName: "gearshape")
         }.help(m.t("设置", "Settings"))
         Button {
-          NSApp.terminate(nil)
+          m.quit()
         } label: {
           Image(systemName: "power")
         }.help(m.t("退出", "Quit"))

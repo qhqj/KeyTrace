@@ -3,7 +3,7 @@ import Darwin
 
 /// Runs from the optimized QA bundle with a status item, no window and no registered event tap.
 @MainActor final class Bench {
-  let model: Model
+  let model: Resident
   let adapter: InputMonitor
   var tick = 0
   var secureMotion = 0, securePress = 0
@@ -13,7 +13,7 @@ import Darwin
   private let motion = CGEvent(
     mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: .zero, mouseButton: .left)!
   private let key = CGEvent(keyboardEventSource: nil, virtualKey: 3, keyDown: true)!
-  init(_ model: Model) {
+  init(_ model: Resident) {
     self.model = model
     adapter = InputMonitor(model.counter)
     motion.setIntegerValueField(.mouseEventDeltaX, value: 3)
@@ -43,10 +43,8 @@ import Darwin
     fflush(stdout)
   }
   func run() {
-    model.welcome = false
-    model.running = true
-    model.counter.gate(consent: true, authorized: true)
-    model.visibility(window: false, panel: false)
+    model.synthetic(true)
+    model.pulse()
     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [self] in
       sample("start")
       DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [self] in
@@ -74,7 +72,7 @@ import Darwin
           precondition(
             presses > 0 && presses + securePress == (tick + 24) / 25
               && points == Double((tick - secureMotion) * 5))
-          model.running = false
+          model.synthetic(false)
           NSApp.terminate(nil)
         }
       }
