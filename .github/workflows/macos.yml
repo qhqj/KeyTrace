@@ -6,16 +6,16 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Inspect build tools
         run: xcodebuild -version && xcrun swiftc --version
       - name: Synthetic tests
-        run: Scripts/test.sh
+        run: Scripts/privacy-check.sh && Scripts/test.sh
       - name: Build Xcode project
         run: |
           xcodebuild -project KeyTrace.xcodeproj -scheme KeyTrace -configuration Release \
