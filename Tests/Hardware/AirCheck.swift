@@ -19,6 +19,7 @@ import Carbon
   private let start = NSButton(title: "开始核对", target: nil, action: nil)
   private var active = false
   private var finished = false
+  private var target: Int { tests.firstIndex { totals.keys[$0.0]?.releases != 1 } ?? tests.count }
   func setup() {
     delegate = self
     isReleasedWhenClosed = false
@@ -33,7 +34,7 @@ import Carbon
     let heading = label("AKKO Air 01   ·   Mac 模式", 24, 360, 530, 28)
     heading.font = .boldSystemFont(ofSize: 20)
     let description = label(
-      "点「开始核对」后，逐个按下并松开下方 20 键，每键一次，顺序不限。仅核对此窗口的指定键，切换窗口即暂停。无全局监听，不保存输入。", 24, 296, 530, 56)
+      "点「开始核对」后，按蓝色提示逐个按下并松开，每键一次。仅核对此窗口的指定键，切换窗口即暂停。无全局监听，不保存输入。", 24, 296, 530, 56)
     description.textColor = .secondaryLabelColor
     for (index, pair) in tests.enumerated() {
       let cap = label(pair.1, 24 + 135 * (index % 4), 250 - 44 * (index / 4), 124, 34)
@@ -62,6 +63,7 @@ import Carbon
       counter = Counter()
       finished = false
     }
+    if target < tests.count { totals.keys.removeValue(forKey: tests[target].0) }
     adapter?.stop()
     adapter = InputMonitor(counter)
     counter.gate(consent: true, authorized: true)
@@ -90,6 +92,11 @@ import Carbon
       status.stringValue += "    ·    全部通过"
       print("PASS foreground check 20/20")
       fflush(stdout)
+    } else if target < tests.count && totals.presses < tests.count + 1 {
+      let expected = tests[target]
+      labels[expected.0]?.layer?.backgroundColor =
+        NSColor.systemBlue.withAlphaComponent(0.36).cgColor
+      status.stringValue += "   ·   请按下并松开 " + expected.1
     } else if totals.presses >= tests.count
       && totals.keys.values.allSatisfy({ $0.releases == $0.count })
     {
@@ -117,7 +124,22 @@ import Carbon
       super.sendEvent(event)
       return
     }
-    guard adapter?.synthetic(cg.type, cg) == true else {
+    evaluate(cg, code: Int(event.keyCode), type: cg.type)
+  }
+  private func evaluate(_ cg: CGEvent, code: Int, type: CGEventType) {
+    guard active && target < tests.count else { return }
+    guard !IsSecureEventInputEnabled() else {
+      stop()
+      status.stringValue = "安全输入中，已暂停。"
+      return
+    }
+    guard code == tests[target].0 else {
+      if type != .keyUp {
+        status.stringValue = "与高亮位置不符，请检查 Mac 模式或重映射。"
+      }
+      return
+    }
+    guard adapter?.synthetic(type, cg) == true else {
       stop()
       status.stringValue = "安全输入中，已暂停。"
       return
@@ -125,12 +147,30 @@ import Carbon
     for m in counter.drain().values { totals.add(m) }
     refresh()
   }
+  func smoke() {
+    guard !IsSecureEventInputEnabled() else { return }
+    beginCheck()
+    let sides = [56: 2, 60: 4, 55: 8, 54: 16, 58: 32, 61: 64, 59: 1]
+    func simulate(_ code: Int) {
+      for down in [true, false] {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: down)!
+        let flags = sides[code]
+        event.flags = CGEventFlags(rawValue: UInt64(down ? flags ?? 0 : 0))
+        evaluate(event, code: code, type: flags == nil ? (down ? .keyDown : .keyUp) : .flagsChanged)
+      }
+    }
+    simulate(kVK_End)
+    precondition(totals.presses == 0)
+    for test in tests { simulate(test.0) }
+    precondition(finished && totals.presses == 20 && target == 20)
+  }
   func windowWillClose(_ notification: Notification) {
+    delegate = nil
     stop()
     print(
       "Foreground check ended. Distinct test keys \(totals.keys.count)/20. Total \(totals.presses)."
     )
-    NSApp.terminate(nil)
+    DispatchQueue.main.async { NSApp.terminate(nil) }
   }
 }
 
@@ -143,7 +183,25 @@ import Carbon
       backing: .buffered, defer: false)
     window.setup()
     window.center()
-    window.orderFrontRegardless()
+    if CommandLine.arguments.contains("--smoke") {
+      print("Synthetic, unposted fixture check")
+      window.orderBack(nil)
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+        window.smoke()
+        let view = window.contentView!
+        view.wantsLayer = true
+        view.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        view.displayIfNeeded()
+        view.layoutSubtreeIfNeeded()
+        let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let path = URL(fileURLWithPath: CommandLine.arguments.last!)
+        try! bitmap.representation(using: .png, properties: [:])!.write(to: path)
+        window.close()
+      }
+    } else {
+      window.orderFrontRegardless()
+    }
     DispatchQueue.main.asyncAfter(deadline: .now() + 300) { window.close() }
     withExtendedLifetime(window) { app.run() }
   }
