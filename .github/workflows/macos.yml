@@ -1,0 +1,29 @@
+name: macOS
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect build tools
+        run: xcodebuild -version && xcrun swiftc --version
+      - name: Synthetic tests
+        run: Scripts/test.sh
+      - name: Build Xcode project
+        run: |
+          xcodebuild -project KeyTrace.xcodeproj -scheme KeyTrace -configuration Release \
+            -derivedDataPath "$PWD/.local/DerivedData" CODE_SIGNING_ALLOWED=NO build
+          test -e .local/DerivedData/Build/Products/Release/KeyTrace.app/Contents/Resources/Layouts/00-air01.json
+      - name: Build universal application
+        run: |
+          Scripts/build.sh
+          xcrun lipo -verify_arch arm64 x86_64 dist/KeyTrace.app/Contents/MacOS/KeyTrace
+          codesign --verify --strict --deep dist/KeyTrace.app
+
