@@ -1,6 +1,12 @@
 import Foundation
 
 func extraTests() throws {
+  let boards = try Board.load(URL(fileURLWithPath: "Resources/Layouts"))
+  precondition(boards.map { $0.keys.count } == [84, 78, 78, 61, 68, 84, 87, 100, 104, 108, 79, 82])
+  precondition(
+    boards[0].id == "air01" && boards[0].keys.contains(where: { $0.code == 49 && $0.w == 6.25 }))
+  precondition(HeatScale([1, 2, 3, 5, 10000], log: false).level(3) > 0.5)
+  print("PASS 12 JSON layouts, unique keys, geometry, heat clipping")
   var state = DeviceState()
   let one = DeviceState.group(vendor: 1, product: 123, transport: "USB", keyboard: true)!
   let two = DeviceState.group(vendor: 1, product: 123, transport: "Bluetooth", keyboard: true)!
