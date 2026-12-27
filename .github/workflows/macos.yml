@@ -24,6 +24,9 @@ jobs:
       - name: Build universal application
         run: |
           Scripts/build.sh
-          xcrun lipo dist/KeyTrace.app/Contents/MacOS/KeyTrace -verify_arch arm64 x86_64
+          archs="$(xcrun lipo -archs dist/KeyTrace.app/Contents/MacOS/KeyTrace)"
+          for cpu in arm64 x86_64; do
+            [[ " $archs " == *" $cpu "* ]] || exit 1
+          done
           codesign --verify --strict --deep dist/KeyTrace.app
 

@@ -27,7 +27,10 @@ PYTHON
 test -n "$mount"
 copy="$mount/KeyTrace.app"
 codesign --verify --strict --deep "$copy"
-xcrun lipo "$copy/Contents/MacOS/KeyTrace" -verify_arch arm64 x86_64
+archs="$(xcrun lipo -archs "$copy/Contents/MacOS/KeyTrace")"
+for cpu in arm64 x86_64; do
+  [[ " $archs " == *" $cpu "* ]] || exit 1
+done
 test -f "$copy/Contents/Resources/KeyTrace.icns"
 test "$(find "$copy/Contents/Resources/Layouts" -type f -name '*.json' | wc -l)" -eq 12
 cmp "$copy/Contents/MacOS/KeyTrace" "$app/Contents/MacOS/KeyTrace"
