@@ -16,6 +16,7 @@ import UniformTypeIdentifiers
   private var started = false, sleeping = false, suspended = false
   private var wasWindow = false, wasPanel = false
   var visible: Bool { wasWindow || wasPanel }
+  var localizeMenu: () -> Void = {}
   var updateStatus: () -> Void = {}
   var openWindow: (Page) -> Void = { _ in }
   @Published var prefs: Preferences {
@@ -190,6 +191,7 @@ import UniformTypeIdentifiers
     }
     counter.configure(prefs.rules)
     if old.dock != prefs.dock || old.appearance != prefs.appearance { applyAppearance() }
+    if old.en != prefs.en { localizeMenu() }
     if running && (old.mouse != prefs.mouse || old.physical != prefs.physical) {
       disconnect()
       listen()
@@ -224,6 +226,11 @@ import UniformTypeIdentifiers
   func visibility(window: Bool? = nil, panel: Bool? = nil) {
     if let window { wasWindow = window }
     if let panel { wasPanel = panel }
+    if window == false {
+      annual = Summary()
+      view = Summary()
+    }
+    if window == true { reload() }
     if visible {
       checkPermission()
       pulse()
@@ -262,7 +269,7 @@ import UniformTypeIdentifiers
       session[slot, default: Metrics()].add(m)
       if slot.device == "all", slot.day == lastDay { now.include(slot, m) }
       if slot.device != "all" && !devices.contains(slot.device) { devices.append(slot.device) }
-      guard slot.device == device else { continue }
+      guard slot.device == device && wasWindow else { continue }
       life.add(m)
       if period == .live || selected.contains(slot.day) { current.include(slot, m) }
       if prior?.contains(slot.day) == true { prev.add(m) }
@@ -270,7 +277,7 @@ import UniformTypeIdentifiers
         yearly.include(slot, m)
       }
     }
-    if page == .history { current.finish() }
+    if page == .history && wasWindow { current.finish() }
     today = now
     view = current
     annual = yearly
@@ -327,9 +334,13 @@ import UniformTypeIdentifiers
     do {
       today = try summary(lastDay...lastDay, for: "all")
       view = try summary(range, for: device, live: period == .live)
-      if page == .year || page == .history { annual = try summary(Civil.year(year), for: device) }
-      lifetime = try metrics(Civil.all)
-      if let prior = Civil.preceding(range), period != .live {
+      if page == .year || page == .history {
+        annual = try summary(Civil.year(year), for: device)
+      } else if !annual.daily.isEmpty {
+        annual = Summary()
+      }
+      if page == .keyboard { lifetime = try metrics(Civil.all) }
+      if page == .history, let prior = Civil.preceding(range), period != .live {
         previous = try metrics(prior)
       } else {
         previous = Metrics()

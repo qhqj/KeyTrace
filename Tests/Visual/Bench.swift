@@ -9,8 +9,9 @@ import Darwin
   var timer: Timer?
   private var cpu = 0.0
   private var start = 0.0
-  private let motion = CGEvent(source: nil)!
-  private let key = CGEvent(source: nil)!
+  private let motion = CGEvent(
+    mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: .zero, mouseButton: .left)!
+  private let key = CGEvent(keyboardEventSource: nil, virtualKey: 3, keyDown: true)!
   init(_ model: Model) {
     self.model = model
     adapter = InputMonitor(model.counter)
@@ -18,6 +19,10 @@ import Darwin
     motion.setIntegerValueField(.mouseEventDeltaY, value: 4)
     key.setIntegerValueField(.keyboardEventKeycode, value: 3)
     key.flags = []
+    precondition(
+      motion.getIntegerValueField(.mouseEventDeltaX) == 3
+        && motion.getIntegerValueField(.mouseEventDeltaY) == 4)
+    precondition(key.getIntegerValueField(.keyboardEventKeycode) == 3)
   }
   func sample(_ note: String) {
     var usage = rusage()
@@ -63,6 +68,7 @@ import Darwin
           let presses = rows.reduce(0) { $0 + $1.totals.presses }
           let points = rows.reduce(0.0) { $0 + $1.totals.distance }
           print("motion events \(tick), presses \(presses), points \(points)")
+          fflush(stdout)
           precondition(presses == (tick + 24) / 25 && points == Double(tick * 5))
           model.running = false
           NSApp.terminate(nil)

@@ -1,6 +1,9 @@
 import Foundation
 
 func extraTests() throws {
+  testQuartzFields()
+  try testMigration()
+  testCalendar()
   let boards = try Board.load(URL(fileURLWithPath: "Resources/Layouts"))
   precondition(boards.map { $0.keys.count } == [84, 78, 78, 61, 68, 84, 87, 100, 104, 108, 79, 82])
   precondition(

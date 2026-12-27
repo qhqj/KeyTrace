@@ -38,6 +38,7 @@ final class Application: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
     item.button?.target = self
     item.button?.action = #selector(togglePanel)
     item.button?.imagePosition = .imageLeading
+    model.localizeMenu = { [weak self] in self?.buildMenu() }
     model.updateStatus = { [weak self] in self?.updateStatus() }
     model.openWindow = { [weak self] page in self?.open(page) }
     model.start()

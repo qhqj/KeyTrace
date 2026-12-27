@@ -43,7 +43,10 @@ final class InputMonitor: @unchecked Sendable {
   func stop() {
     counter.gate(consent: false, authorized: false)
     if initialized, let loop {
-      CFRunLoopStop(loop)
+      // A stop queued just before the worker enters CFRunLoopRun must still take effect.
+      CFRunLoopPerformBlock(loop, CFRunLoopMode.commonModes.rawValue) {
+        CFRunLoopStop(CFRunLoopGetCurrent())
+      }
       CFRunLoopWakeUp(loop)
       stopped.wait()
       initialized = false
