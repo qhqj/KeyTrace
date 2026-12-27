@@ -107,6 +107,19 @@ import SwiftUI
       m.prefs.legend = 2
     }
     m.page = pages[i]
+    if i == 0 || i == 8 {
+      var sample = Summary()
+      var item = Metrics()
+      item.keys = [
+        0: Stroke(count: 32), 51: Stroke(count: 4), 49: Stroke(count: 7), 56: Stroke(count: 2),
+      ]
+      sample.include(Hour(day: today, hour: 3), item)
+      m.view = sample
+      m.today = sample
+      m.prefs.legends = i == 0 ? 2 : 0
+    } else {
+      m.prefs.legends = 1
+    }
     m.kpm = 126
     m.globalRate = 126
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.48) {

@@ -4,7 +4,7 @@ import SwiftUI
 struct Overview: View {
   @ObservedObject var m: Model
   var body: some View {
-    let v = m.view.total
+    let v = m.board.projected(m.view.total)
     let p = m.prefs
     HStack(spacing: 22) {
       Stat(
@@ -21,7 +21,7 @@ struct Overview: View {
     }.padding(.horizontal, 12).padding(.vertical, 4)
     KeyboardPanel(m: m)
     HStack(alignment: .top, spacing: 16) {
-      Panel(m.t("每小时按键", "Keystrokes by hour"), note: "00 – 23") {
+      Panel(m.t("每小时按键", "Keystrokes by hour"), note: "24 h") {
         HourChart(values: m.view.hours, tint: p.tint)
       }
       Panel(m.t("常用按键", "Top keys"), note: "TOP 5") {
@@ -35,10 +35,12 @@ struct KeyboardPage: View {
   @ObservedObject var m: Model
   var body: some View {
     let p = m.prefs
-    let v = m.view.total
+    let v = m.board.projected(m.view.total)
     let usage = m.board.fingers(v)
     let sum = usage.reduce(0, +)
-    let never = m.board.keys.filter { v.count($0.code) == 0 }.map { $0.text(p.windows) }
+    let never = m.board.keys.filter { !$0.isFirmware && v.count($0.code) == 0 }.map {
+      $0.text(p.windows)
+    }
     HStack(spacing: 20) {
       Stat(name: m.t("累计按键", "All-time keys"), value: number(m.lifetime.presses), icon: "sum")
       Stat(name: m.t("峰值 KPM", "Peak KPM"), value: number(v.peak), icon: "bolt")

@@ -22,6 +22,12 @@ struct Preferences: Codable, Equatable {
   var en = false, dock = false, accepted = false, enabled = false
   var mouse = true, repeats = false, shortcuts = false, physical = false
   var windows = false, logarithmic = true
+  // Optional for decoding preferences from 1.0.0.
+  var capStyle: Int?
+  var legends: Int {
+    get { capStyle ?? 1 }
+    set { capStyle = newValue }
+  }
   var palette = 0, legend = 1, appearance = 0, menu = 0
   var red = 0.23, green = 0.45, blue = 0.74
   var showPresses = true, showClicks = true, showKPM = false

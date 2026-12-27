@@ -10,7 +10,7 @@ special = dict(zip("~-=[]\\;',./",[50,27,24,33,30,42,41,39,43,47,44]))
 special.update(Esc=53,Tab=48,Caps=57,Back=51,Enter=36,Shift=56,RShift=60,Ctrl=59,RCtrl=62,
     Opt=58,ROpt=61,Cmd=55,RCmd=54,Space=49,Fn=63,Menu=110,Left=123,Up=126,Down=125,Right=124,
     Ins=114,Home=115,End=119,Del=117,PgUp=116,PgDn=121,Print=105,Scroll=107,Pause=113,
-    Light=106,Lock=107,Clear=71,ISO=10,Yen=93,Ro=94,Eisu=102,Kana=104,Power=127)
+    Light=511,Lock=107,Clear=71,ISO=10,Yen=93,Ro=94,Eisu=102,Kana=104,Power=127)
 num = dict(zip("n0 n1 n2 n3 n4 n5 n6 n7 n8 n9 n. n+ n- n* n/ nEnter".split(),[82,83,84,85,86,87,88,89,91,92,65,69,78,67,75,76]))
 codes = {**letters,**digits,**special,**functions,**num}
 labels = dict(Shift="⇧",RShift="⇧",Ctrl="⌃",RCtrl="⌃",Opt="⌥",ROpt="⌥",Cmd="⌘",RCmd="⌘",
@@ -36,6 +36,16 @@ def layout(idx,ident,name):
             cap=dict(code=codes[k],label=labels.get(k,k[1:] if k in num else k),x=x,y=y,w=w,h=height[0] if height else h,
                      finger=fingers.get(k,0 if x<6 else 9))
             if k in win: cap['win']=win[k]
+            if ident == 'air01':
+                # Reserved 511 is outside the keyboard and media code ranges.
+                if k=='Print': cap['label']='pts'
+                if k=='Ins': cap['label']='ins'
+                if k=='Light': cap.update(label='☼',firmware=True)
+                if k=='~': cap['label']=chr(96)
+                aliases={'F1':[259],'F2':[258],'F7':[274,276],'F8':[272],
+                         'F9':[273,275],'F10':[263,74],'F11':[257,73],'F12':[256,72]}
+                if k in aliases: cap['aliases']=aliases[k]
+                if k in functions: cap['alternate']=['☀−','☀+','▤','⌕','mic','☾','◀◀','▸Ⅱ','▶▶','◁×','◁−','◁+'][int(k[1:])-1]
             keys.append(cap)
             x+=w
     apple=ident in ('magic','macbook','jis','iso')
@@ -47,7 +57,7 @@ def layout(idx,ident,name):
     if apple:
         row(0,[('Esc',1.5),*fun,('Power',1.5)],h=.72)
     elif compact and not small:
-        row(0,['Esc',*fun,*(["Print","Lock","Del"] if ident=="air01" else ["Print","Scroll","Pause"])])
+        row(0,['Esc',*fun,*(["Print","Ins","Light"] if ident=="air01" else ["Print","Scroll","Pause"])])
     elif extended:
         row(0,["Esc",1,*fun[:4],.5,*fun[4:8],.5,*fun[8:]])
         row(0,"Print Scroll Pause",15.3)

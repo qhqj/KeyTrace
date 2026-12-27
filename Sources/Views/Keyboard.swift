@@ -12,31 +12,43 @@ struct KeyMap: View {
   @Environment(\.colorScheme) private var scheme
   @ViewState private var hovered: Int?
   var body: some View {
-    let scale = HeatScale(board.keys.map { data.count($0.code) }, log: p.logarithmic)
-    let total = data.presses
+    let mapped = board.projected(data)
+    let scale = HeatScale(board.keys.map { mapped.count($0.code) }, log: p.logarithmic)
+    let total = mapped.presses
     GeometryReader { geo in
       let unit = geo.size.width / board.width
       let gap = miniature ? 1.5 : max(3.5, unit * 0.092)
       ZStack(alignment: .topLeading) {
         ForEach(board.keys) { key in
-          let hits = data.count(key.code)
+          let hits = mapped.count(key.code)
           let level = scale.level(hits)
           let color = p.heat(level, dark: scheme == .dark)
-          let name = key.text(p.windows)
+          let name = key.legend(p.windows, extended: !miniature && p.legends == 2)
           let size = min(14, unit * 0.29)
-          let info = data.keys[key.code] ?? Stroke()
+          let info = mapped.keys[key.code] ?? Stroke()
           let detail =
-            name + "  ·  " + number(hits) + "  ·  " + percent(hits, total) + "  ·  "
-            + String(format: "%.2f s", Double(info.heldMS) / 1000)
+            key.isFirmware
+            ? p.t("灯光键由键盘固件处理，系统可能收不到事件", "Backlight is handled in firmware and may send no event")
+            : name + "  ·  " + number(hits) + "  ·  " + percent(hits, total) + "  ·  "
+              + String(format: "%.2f s", Double(info.heldMS) / 1000)
           VStack(spacing: max(0, unit * 0.045)) {
-            if !miniature {
-              Text(name).font(.system(size: name.count > 2 ? size * 0.87 : size, weight: .medium))
-                .lineLimit(1).minimumScaleFactor(0.5)
-              if p.legend != 0 && key.h >= 0.7 {
-                Text(p.legend == 1 ? number(hits) : percent(hits, total))
-                  .font(.system(size: min(10.5, unit * 0.198), weight: .regular, design: .rounded))
-                  .lineLimit(1).minimumScaleFactor(0.55).opacity(0.84)
-              }
+            if p.legends != 0 && (!miniature || unit >= 12) {
+              Text(name).font(
+                .system(
+                  size: miniature ? min(8, unit * 0.42) : (name.count > 2 ? size * 0.87 : size),
+                  weight: .medium)
+              )
+              .lineLimit(1).minimumScaleFactor(0.5)
+            }
+            if !miniature && p.legend != 0 && (key.h >= 0.7 || p.legends == 0) {
+              let countText = p.legend == 1 ? number(hits) : percent(hits, total)
+              Text(key.isFirmware ? "–" : countText)
+                .font(
+                  .system(
+                    size: p.legends == 0 ? size : min(10.5, unit * 0.198), weight: .medium,
+                    design: .rounded)
+                )
+                .lineLimit(1).minimumScaleFactor(0.55).opacity(p.legends == 0 ? 1 : 0.84)
             }
           }
           .foregroundStyle(keyInk(level))
@@ -48,8 +60,10 @@ struct KeyMap: View {
           .overlay(
             RoundedRectangle(cornerRadius: miniature ? 2 : min(8, unit * 0.15))
               .strokeBorder(
-                hovered == key.code ? Color.accentColor : Color.primary.opacity(0.065),
-                lineWidth: hovered == key.code ? 2 : 0.6)
+                hovered == key.code
+                  ? Color.accentColor
+                  : Color.primary.opacity(hits == 0 ? (scheme == .dark ? 0.24 : 0.21) : 0.075),
+                lineWidth: hovered == key.code ? 2 : (hits == 0 ? 1 : 0.6))
           )
           .contentShape(Rectangle()).help(detail)
           .accessibilityLabel(detail)
@@ -106,8 +120,18 @@ struct KeyboardPanel: View {
         Text(m.t("按键热力图", "Key heatmap")).font(.headline)
         LayoutMenu(m: m).controlSize(.small)
         Spacer()
+        Menu {
+          Picker(m.t("键帽字符", "Key legends"), selection: $m.prefs.legends) {
+            Text(m.t("隐藏字符", "Hide legends")).tag(0)
+            Text(m.t("标准字符", "Standard")).tag(1)
+            Text(m.t("双字符与功能符号", "Shift and function symbols")).tag(2)
+          }
+        } label: {
+          Label(
+            m.t("键帽", "Keys"), systemImage: m.prefs.legends == 0 ? "rectangle.dashed" : "character")
+        }.fixedSize().help(m.t("选择键帽字符", "Choose key legends"))
         Picker("", selection: $m.prefs.legend) {
-          Text(m.t("键帽", "Labels")).tag(0)
+          Text(m.t("无数值", "None")).tag(0)
           Text(m.t("次数", "Counts")).tag(1)
           Text("%").tag(2)
         }.labelsHidden().pickerStyle(.segmented).frame(width: 150)
@@ -145,13 +169,27 @@ struct KeyDetail: View {
     _draft = State(initialValue: key)
   }
   var body: some View {
-    let value = m.view.total.keys[key.code] ?? Stroke()
+    let value = m.board.projected(m.view.total).keys[key.code] ?? Stroke()
     VStack(alignment: .leading, spacing: 18) {
       HStack {
         Text(key.text(m.prefs.windows)).font(.largeTitle.bold())
         Text("#\(key.code)   ·   " + m.prefs.period(m.period)).foregroundStyle(.secondary)
         Spacer()
         Button(m.t("完成", "Done")) { dismiss() }.keyboardShortcut(.defaultAction)
+      }
+      if key.isFirmware || (m.board.id == "air01" && key.code == 63) {
+        Label(
+          m.t(
+            "此键由键盘固件处理。只有系统收到对应键码时才能统计。",
+            "Firmware may handle this key without sending an event to macOS."),
+          systemImage: "info.circle"
+        ).foregroundStyle(.secondary)
+      } else if let aliases = key.aliases, !aliases.isEmpty {
+        Text(
+          m.t(
+            "含媒体功能估算，合并设备时也包含其他键盘。",
+            "Includes media functions. Merged totals can include other keyboards.")
+        ).foregroundStyle(.secondary)
       }
       HStack {
         Stat(
@@ -167,7 +205,7 @@ struct KeyDetail: View {
           icon: "timer", compact: true)
       }
       Text(m.t("每日次数", "Daily presses")).font(.headline)
-      Trend(summary: m.view, p: m.prefs, code: key.code, range: m.range)
+      Trend(summary: m.board.projected(m.view), p: m.prefs, code: key.code, range: m.range)
       DisclosureGroup(m.t("自定义此键", "Customize this key"), isExpanded: $editing) {
         VStack(alignment: .leading, spacing: 10) {
           HStack {
@@ -190,6 +228,11 @@ struct KeyDetail: View {
             Button(m.t("另存为新布局", "Save as a new layout")) {
               var b = m.board
               if let index = b.keys.firstIndex(where: { $0.code == key.code }) {
+                if draft.code != key.code {
+                  draft.aliases = nil
+                  draft.firmware = nil
+                  draft.alternate = nil
+                }
                 b.keys[index] = draft
                 b.name = String(b.name.prefix(42)) + " · " + String(m.boards.count + 1)
                 do {

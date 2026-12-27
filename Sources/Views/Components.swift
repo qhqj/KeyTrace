@@ -89,32 +89,84 @@ struct HourChart: View {
   let values: [Int]
   var tint: Color = .inkBlue
   var mini = false
-  var body: some View {
-    Chart(values.indices, id: \.self) { i in
-      BarMark(
-        x: .value("Hour", String(format: "%02d", i)), y: .value("Count", values[i]),
-        width: .ratio(mini ? 0.72 : 0.65)
-      )
-      .foregroundStyle(tint.opacity(values[i] == values.max() ? 1 : 0.65))
-      .cornerRadius(3)
-    }
+  @ViewState private var hover: Int?
+  private var ticks: [Int] { mini ? [0, 6, 12, 18, 24] : [0, 4, 8, 12, 16, 20, 24] }
+  private var maximum: Int { max(1, values.max() ?? 0) }
 
+  var body: some View {
+    Chart {
+      ForEach(0..<24, id: \.self) { i in
+        if i < values.count && values[i] > 0 {
+          RectangleMark(
+            xStart: .value("Start", Double(i) + 0.16), xEnd: .value("End", Double(i) + 0.84),
+            yStart: .value("Baseline", 0), yEnd: .value("Count", values[i])
+          )
+          .foregroundStyle(tint.opacity(hover == i || values[i] == maximum ? 1 : 0.68))
+          .cornerRadius(mini ? 1.5 : 3)
+          .accessibilityLabel(String(format: "%02d:00 – %02d:00", i, i + 1))
+        }
+      }
+      if let hover, values.indices.contains(hover) {
+        RuleMark(x: .value("Hour", Double(hover) + 0.5))
+          .foregroundStyle(tint.opacity(0.65))
+          .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 2]))
+          .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled))
+        {
+          Text(String(format: "%02d:00", hover) + " · " + number(values[hover]))
+            .font(.caption.monospacedDigit()).padding(.vertical, 3).padding(.horizontal, 6)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
+        }
+      }
+    }
+    .chartXScale(domain: 0.0...24.0, range: .plotDimension(padding: 0))
+    .chartYScale(domain: 0...max(4, Int(ceil(Double(maximum) * 1.12))))
     .chartXAxis {
-      if !mini {
-        AxisMarks(values: ["00", "04", "08", "12", "16", "20", "23"]) { value in
-          AxisValueLabel { if let h = value.as(String.self) { Text(h) } }
+      AxisMarks(values: Array(0...24)) { value in
+        if let hour = value.as(Int.self) {
+          if ticks.contains(hour) {
+            AxisGridLine(stroke: StrokeStyle(lineWidth: 0.6, dash: [2, 3])).foregroundStyle(
+              Color.primary.opacity(0.14))
+            AxisTick(length: 5).foregroundStyle(Color.secondary.opacity(0.68))
+            AxisValueLabel(
+              anchor: hour == 0 ? .topLeading : hour == 24 ? .topTrailing : .top,
+              collisionResolution: .disabled
+            ) {
+              Text(String(format: "%02d:00", hour)).font(.system(size: mini ? 9 : 10))
+                .monospacedDigit()
+            }
+          } else {
+            AxisTick(length: 2.5).foregroundStyle(Color.secondary.opacity(0.44))
+          }
         }
       }
     }
     .chartYAxis {
       if !mini {
-        AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
+        AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
           AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
           AxisValueLabel()
         }
       }
     }
-    .frame(height: mini ? 40 : 142)
+    .chartPlotStyle { plot in
+      plot.overlay(alignment: .bottom) {
+        Rectangle().fill(.secondary.opacity(0.32)).frame(height: 1)
+      }
+    }
+    .chartOverlay { proxy in
+      GeometryReader { geo in
+        Color.clear.contentShape(Rectangle()).onContinuousHover { phase in
+          guard case .active(let point) = phase, let anchor = proxy.plotFrame,
+            geo[anchor].contains(point)
+          else {
+            hover = nil
+            return
+          }
+          hover = Int(24 * (point.x - geo[anchor].minX) / max(geo[anchor].width, 1))
+        }
+      }
+    }
+    .frame(height: mini ? 62 : 142)
   }
 }
 

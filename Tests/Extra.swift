@@ -5,6 +5,7 @@ func extraTests() throws {
   try testMigration()
   testCalendar()
   let boards = try Board.load(URL(fileURLWithPath: "Resources/Layouts"))
+  testAir01(boards[0])
   precondition(boards.map { $0.keys.count } == [84, 78, 78, 61, 68, 84, 87, 100, 104, 108, 79, 82])
   precondition(
     boards[0].id == "air01" && boards[0].keys.contains(where: { $0.code == 49 && $0.w == 6.25 }))
@@ -23,6 +24,10 @@ func extraTests() throws {
   precondition(state.release(1) == one)
   state.set(55, physical: 1, down: true)
   state.set(55, physical: 2, down: true)
+  precondition(state.press(55) == "merged")
+  state.devices[2] = one
+  precondition(state.press(55) == one)
+  state.set(55, physical: 3, down: true)
   precondition(state.press(55) == "merged")
   state.clear()
   precondition(

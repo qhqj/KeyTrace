@@ -73,6 +73,11 @@ struct LayoutSettings: View {
           }
         }
       }
+      Picker(m.t("键帽字符", "Key legends"), selection: $m.prefs.legends) {
+        Text(m.t("隐藏", "Hidden")).tag(0)
+        Text(m.t("标准", "Standard")).tag(1)
+        Text(m.t("双字符和功能符号", "Shift and function symbols")).tag(2)
+      }.pickerStyle(.segmented)
       Toggle(m.t("显示 Windows 键帽", "Windows keycaps"), isOn: $m.prefs.windows)
       Text(
         m.t(

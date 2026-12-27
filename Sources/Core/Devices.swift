@@ -22,7 +22,15 @@ struct DeviceState {
   }
   mutating func press(_ code: Int) -> String {
     let held = switches[code] ?? []
-    let source = held.count == 1 ? devices[held.first!] ?? "merged" : "merged"
+    // The 6KRO and NKRO collections of one receiver can both report a switch.
+    // Agree only on a known model group. HID is never another count source.
+    let source: String
+    if let first = held.first, let group = devices[first], held.allSatisfy({ devices[$0] == group })
+    {
+      source = group
+    } else {
+      source = "merged"
+    }
     bindings[code] = source
     return source
   }

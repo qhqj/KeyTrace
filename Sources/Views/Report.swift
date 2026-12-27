@@ -7,7 +7,7 @@ struct YearReport: View {
   let board: Board
   let p: Preferences
   var body: some View {
-    let v = data.total
+    let v = board.projected(data.total)
     let usage = board.fingers(v)
     let best = data.daily.keys.sorted().max {
       (data.daily[$0]?.presses ?? 0) < (data.daily[$1]?.presses ?? 0)

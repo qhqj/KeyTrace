@@ -4,6 +4,29 @@ struct Cap: Codable, Hashable, Identifiable {
   var code: Int
   var label: String
   var win: String?
+  var aliases: [Int]?
+  var alternate: String?
+  var firmware: Bool?
+  var isFirmware: Bool { firmware == true }
+  func legend(_ windows: Bool, extended: Bool) -> String {
+    let base = text(windows)
+    guard extended else { return base }
+    if let symbol = Self.shifted[code], base == symbol.first || base == symbol.second {
+      return symbol.first + " " + symbol.second
+    }
+    if let alternate, !windows { return base + " " + alternate }
+    return base
+  }
+  private static let shifted: [Int: (first: String, second: String)] = {
+    let codes = [
+      50, 18, 19, 20, 21, 23, 22, 26, 28, 25, 29, 27, 24, 33, 30, 42, 41, 39, 43, 47, 44,
+    ]
+    let base = Array("`1234567890-=[]\\;',./")
+    let shift = Array("~!@#$%^&*()_+{}|:\"<>?")
+    return Dictionary(
+      uniqueKeysWithValues: codes.indices.map { (codes[$0], (String(base[$0]), String(shift[$0]))) }
+    )
+  }()
   var x: Double, y: Double, w: Double, h: Double
   var finger: Int
   var id: Int { code }
@@ -20,7 +43,12 @@ struct Board: Codable, Identifiable, Hashable {
     guard (1...180).contains(keys.count), !name.isEmpty, name.count <= 64,
       !id.isEmpty, id.count < 80, Set(keys.map(\.code)).count == keys.count
     else { return false }
+    var taken = Set(keys.map(\.code))
     for (i, k) in keys.enumerated() {
+      guard (k.alternate?.count ?? 0) <= 12, (k.aliases?.count ?? 0) <= 12 else { return false }
+      for alias in k.aliases ?? [] {
+        guard (0..<512).contains(alias), taken.insert(alias).inserted else { return false }
+      }
       guard (0...40).contains(k.x), (0...14).contains(k.y), (0.4...12).contains(k.w),
         (0.4...6).contains(k.h), (0..<512).contains(k.code), !k.label.isEmpty,
         k.label.count <= 18, (k.win?.count ?? 0) <= 18, (0...9).contains(k.finger)
@@ -46,6 +74,25 @@ struct Board: Codable, Identifiable, Hashable {
     let files = try FileManager.default.contentsOfDirectory(
       at: folder, includingPropertiesForKeys: nil)
     return try files.filter { $0.pathExtension == "json" }.sorted { $0.path < $1.path }.map(read)
+  }
+  // A presentation-only projection. The SQLite cells keep the original codes so
+  // toggling layouts never mutates an archive or adds an extra press.
+  func projected(_ raw: Metrics) -> Metrics {
+    var output = raw
+    for cap in keys {
+      for alias in cap.aliases ?? [] {
+        if let stroke = output.keys.removeValue(forKey: alias) {
+          output.keys[cap.code, default: Stroke()].add(stroke)
+        }
+      }
+    }
+    return output
+  }
+  func projected(_ raw: Summary) -> Summary {
+    var output = raw
+    output.total = projected(raw.total)
+    output.daily = raw.daily.mapValues { projected($0) }
+    return output
   }
   func fingers(_ metrics: Metrics) -> [Int] {
     var result = Array(repeating: 0, count: 10)
