@@ -90,12 +90,18 @@ struct HourChart: View {
   var tint: Color = .inkBlue
   var mini = false
   @ViewState private var hover: Int?
-  private var ticks: [Int] { mini ? [0, 6, 12, 18, 24] : [0, 4, 8, 12, 16, 20, 24] }
   private var maximum: Int { max(1, values.max() ?? 0) }
   private var single: Bool { !mini && values.filter({ $0 > 0 }).count == 1 }
 
   var body: some View {
-    Chart {
+    GeometryReader { bounds in
+      timeline(compact: mini || bounds.size.width < 420)
+    }.frame(height: mini ? 62 : 142)
+  }
+
+  private func timeline(compact: Bool) -> some View {
+    let ticks = compact ? [0, 6, 12, 18, 24] : [0, 4, 8, 12, 16, 20, 24]
+    return Chart {
       ForEach(0..<24, id: \.self) { i in
         if i < values.count && values[i] > 0 {
           RectangleMark(
@@ -171,11 +177,10 @@ struct HourChart: View {
             hover = nil
             return
           }
-          hover = Int(24 * (point.x - geo[anchor].minX) / max(geo[anchor].width, 1))
+          hover = min(23, Int(24 * (point.x - geo[anchor].minX) / max(geo[anchor].width, 1)))
         }
       }
     }
-    .frame(height: mini ? 62 : 142)
   }
 }
 
