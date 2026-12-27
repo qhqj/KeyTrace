@@ -1,12 +1,16 @@
 # KeyTrace · 键迹
 
-[简体中文](README.zh-CN.md) · [Download v1.0.0](https://github.com/qhqj/KeyTrace/releases/tag/v1.0.0) · [Privacy](PRIVACY.md) · [Tests and measurements](docs/TESTING.md)
+[简体中文](README.zh-CN.md) · [Download v1.0.1](https://github.com/qhqj/KeyTrace/releases/tag/v1.0.1) · [Privacy](PRIVACY.md) · [Tests and measurements](docs/TESTING.md)
 
 KeyTrace is an offline macOS menu-bar app for exploring how you use your keyboard and mouse. Pick a date, inspect an individual key, compare weeks, or export a year in review. All computation runs on your Mac. No accounts, telemetry or runtime downloads.
 
 ![English overview, dark appearance, AKKO Air 01](docs/images/overview-en.png)
 
 The screenshots are native application views with generated statistics. The release starts empty. Simplified Chinese is the default. To change it, open **设置 → 通用 → 语言 → English**.
+
+Choose **Keys** in Overview to hide legends, show standard labels or include shifted symbols and Mac function icons. Counts and percentages have separate controls. Hourly charts keep the full day visible and annotate a [single active hour](docs/images/sparse.png).
+
+Closing the last window or status panel releases the interface process. A small resident process manages authorization, counting and commits. See the [memory and CPU measurements](docs/TESTING.md).
 
 ## Install
 
@@ -69,6 +73,10 @@ xcodebuild -project KeyTrace.xcodeproj -scheme KeyTrace -configuration Release \
 ```
 
 The CLI and Xcode share application sources. The standalone synthetic suite runs separately through Scripts/test.sh. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Check the Air 01
+
+Run `Scripts/check-air01.sh` from the source tree. It builds and opens a separate local diagnostic. Select Mac mode, click 开始核对 and press and release each highlighted key once. The foreground exercise checks 20 navigation, modifier and editing keys. Pause the main app first to exclude them from personal totals. See the [layout notes](docs/LAYOUTS.md).
 
 ## Limitations
 

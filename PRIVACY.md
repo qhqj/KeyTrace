@@ -17,6 +17,12 @@ Pause in the menu bar closes the input sources and discards temporary held-key, 
 * A lock protects in-memory aggregates. Transient state holds codes of depressed switches with elapsed durations, active drag flags, monotonic timing for activity, a shared clock for duration increments, and 60 one-second count buckets per stream. Debug fixtures use generated numbers and unposted events in a separate build.
 * Shortcuts are off by default. An exact configured combination with Command, Control or Option increments a numeric identifier. Ordinary sequences are never matched. Switching a category off prevents new counts and leaves historical totals available.
 
+## Local window process
+
+The menu-bar process owns the only capture source. Opening a window or the menu panel launches a temporary instance of the same signed executable. It reads local summaries, shows charts and handles user-requested imports, deletions and exports. Its connection consists of anonymous pipes inherited from the parent. These carry window commands, settings, status, rates and numeric aggregate changes. No raw events or switch state travel between processes. The interface has no input tap. It exits after its final window closes. The status item continues using the same counter.
+
+The optional source-tree Air 01 diagnostic runs separately from the shipped app. Only after Start, it handles 20 specified keys in its own focused window. It does not open HID devices or install a global monitor. It keeps test counts in memory and reports overall progress. It has no access path to the statistics database. An independently running KeyTrace can still count physical tests, so pause it first if desired.
+
 ## What remains on disk
 
 The standard user Application Support directory contains a KeyTrace folder. Its SQLite database stores local calendar day, hour, group and numeric totals, including key counts, release counts, accumulated hold milliseconds, optional repeats and shortcuts, mouse activity and hourly peak metrics. Preferences and custom layouts are separate JSON files. The database is local and unencrypted. Anyone with file access can inspect it. Sparse hourly histograms can reveal activity times, keys used and habits, especially for rare combinations. Consider FileVault and a private user account. macOS and backup software may independently make copies.
@@ -28,5 +34,7 @@ Delete a date range across all groups in Settings. Erase all pauses, clears data
 ## 中文摘要
 
 默认不监听。用户同意且系统授权后才开始。点击菜单栏暂停会关闭采集源。程序只在内存中短暂维护按住状态、累计时长、活动间隔和秒级次数桶。磁盘只保存按小时聚合的统计、设置和可选布局。不会读取输入文本、剪贴板、窗口标题或鼠标坐标，不保存按键顺序、原始事件、逐次时间戳或轨迹。
+
+常驻进程负责采集，按需启动的界面进程通过匿名管道接收汇总、状态和设置。最后一个窗口和菜单面板关闭后，界面进程退出。源码附带的 Air 01 前台核对工具仅在点击开始并获得焦点时处理指定测试键，单独运行，不读写统计库。
 
 检测到安全输入会暂停统计。未启用安全输入的应用可能把敏感字段中的按键计入频次，建议主动暂停。稀疏的小时汇总及可选设备型号分组仍可能暴露使用习惯。数据库和导出文件没有额外加密。请妥善保管。清空全部会移除统计、布局和偏好设置，系统权限、已导出的文件和外部备份需另行管理。

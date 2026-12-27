@@ -1,4 +1,38 @@
-# Verification for 1.0.0
+# Verification for 1.0.1
+
+Measurements used an Apple Silicon Mac running macOS 27.3 with Swift 6.4.4. The optimized QA build used an isolated, generated database and no system event tap. None of the tests used personal input as a sample.
+
+| Test | Observed |
+| --- | --- |
+| Optimized status item, idle for 62.992 s | 0.0037% of one core, peak RSS 37.27 MiB |
+| Same process, unposted Quartz fields for 60.030 s | 0.7373%, peak RSS 37.27 MiB. All 7,416 motions, 37,080 points and 297 presses accounted for |
+| Four opens and closes with custom menu text and KPM enabled in Settings | 396 generated presses persisted once. Final host RSS 41.95 MiB, process high water 42.02 MiB |
+| Windows visible, status item and temporary interface | Highest sampled sum of RSS 229.58 MiB. This sum can include shared pages twice |
+| Installed 1.0.1 with no active tap or window | One sample 34,960 KiB RSS, 12.6 M physical footprint via vmmap |
+| Concurrent counter | 8 producers, 400,000 generated pulses, all counted |
+| Counter and SQLite stress test | 120 seconds, 12,927,000 signals, 4,309,000 presses, exact totals |
+
+The 50 MB goal concerns a closed interface. A minimized window still owns rendering resources. RSS and physical footprint use different accounting. The previous optimized menu-only peak was 61.81 MiB. Neither QA run measures a live WindowServer input stream. The installed sample followed an ad hoc signature change. A new permission grant and active-tap performance verification are outstanding.
+
+The suite checked 84 Air 01 positions against an independent USB usage matrix, including 82 standard usages, 74 automatic repeats and 81 releases. Caps Lock is a state transition. Firmware Fn and light have no required keyboard-page event. Unposted media events also checked duplicate presses and releases. Static descriptors from an attached Akko receiver covered the 82 usages and advertised six-key, bitmap and consumer collections. The descriptor check cannot verify physical actuation, model identity, firmware mode or real media delivery. The optional foreground exercise received no physical test presses during this run. Its separate 20-key synthetic smoke check passed.
+
+The native QA views were inspected in light and dark appearances, with dense and sparse data, extended and hidden legends and the status panel. The lifecycle run reopened the interface, changed preferences, switched from the panel to a window, paused and refused to resume without authorization. The universal DMG passed checksum verification, read-only mount and executable comparison. The build has a local ad hoc signature without notarization. The local Gatekeeper assessment rejected the app.
+
+### Repeat the checks
+
+```sh
+Scripts/privacy-check.sh
+KEYTRACE_RECEIVER=1 Scripts/test.sh
+.build/tests --soak 120
+Scripts/benchmark.sh
+Scripts/lifecycle.sh
+Scripts/qa.sh
+Scripts/package.sh
+```
+
+The receiver check skips without matching hardware. Run graphical tests in an unlocked session. See [Air 01 verification](LAYOUTS.md) for the separate foreground diagnostic.
+
+# Historical verification for 1.0.0
 
 Local measurements used an Apple M6 Mac on macOS 27.3, Swift 6.4.4, Swift 5 language mode and the macOS 14 deployment target. The standalone command-line toolchain built the local artifacts. The full local Xcode license had not been accepted. Xcode project compilation was checked on GitHub Actions. No real personal input was used as test data.
 

@@ -217,6 +217,7 @@ struct SettingsPage: View {
           .red)
       }
     }
-    Text("KeyTrace  1.0.0   ·   MIT").font(.caption).foregroundStyle(.tertiary)
+    let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+    Text("KeyTrace  \(version)   ·   MIT").font(.caption).foregroundStyle(.tertiary)
   }
 }

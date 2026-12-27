@@ -1,12 +1,16 @@
 # 键迹 · KeyTrace
 
-[English](README.md) · [下载 v1.0.0](https://github.com/qhqj/KeyTrace/releases/tag/v1.0.0) · [隐私边界](PRIVACY.md) · [测试记录](docs/TESTING.md)
+[English](README.md) · [下载 v1.0.1](https://github.com/qhqj/KeyTrace/releases/tag/v1.0.1) · [隐私边界](PRIVACY.md) · [测试记录](docs/TESTING.md)
 
 键迹是常驻 macOS 菜单栏的离线键盘与鼠标统计工具。可以查看一天里常用的按键、对比两段时间的输入习惯，也可以把年度统计导出为长图或 PDF。无需账号、网络或后台服务。
 
 ![键迹原生窗口与 AKKO Air 01 热力图](docs/images/overview-zh.png)
 
 截图来自实际运行的原生界面，所有数字均由测试程序生成。正式版首次打开时没有统计数据。默认使用简体中文，可在「设置 → 通用 → 语言」切换英文。
+
+在概览的「键帽」中选隐藏、标准、双字符与功能符号，可独立切换次数、百分比或无数值。小时图保留 0 到 24 时的时间轴，只有一个活跃小时也会显示时间和数值。[查看单小时示例](docs/images/sparse.png)
+
+关闭最后一个窗口或菜单面板后，负责显示界面的进程会退出。常驻进程继续管理授权、计数和写入。菜单栏暂停仍会关闭采集。详见[内存和 CPU 实测](docs/TESTING.md)。
 
 ## 安装和权限
 
@@ -67,6 +71,10 @@ Scripts/package.sh
 xcodebuild -project KeyTrace.xcodeproj -scheme KeyTrace -configuration Release \
   -derivedDataPath "$PWD/.local/DerivedData" CODE_SIGNING_ALLOWED=NO build
 ```
+
+## 核对 Air 01
+
+在源码目录运行 `Scripts/check-air01.sh`，或双击它生成的 `dist/Air01 Check.app`。将键盘切至 Mac 模式，点击「开始核对」，按蓝色提示逐个按下并松开 20 个指定键。只处理核对窗口获得焦点期间的指定测试键，不申请全局权限。若不希望日常统计中出现这些测试按键，先从菜单栏暂停键迹。详见[布局说明](docs/LAYOUTS.md)。
 
 ## 已知限制
 
