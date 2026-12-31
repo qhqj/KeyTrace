@@ -1,6 +1,6 @@
 # KeyTrace · 键迹
 
-[简体中文](README.zh-CN.md) · [Download v1.0.1](https://github.com/qhqj/KeyTrace/releases/tag/v1.0.1) · [Privacy](PRIVACY.md) · [Tests and measurements](docs/TESTING.md)
+[简体中文](README.zh-CN.md) · [**Windows version**](https://github.com/qhqj/KeyTraceWin) · [Download v1.0.1](https://github.com/qhqj/KeyTrace/releases/tag/v1.0.1) · [Privacy](PRIVACY.md) · [Tests and measurements](docs/TESTING.md)
 
 KeyTrace is an offline macOS menu-bar app for exploring how you use your keyboard and mouse. Pick a date, inspect an individual key, compare weeks, or export a year in review. All computation runs on your Mac. No accounts, telemetry or runtime downloads.
 

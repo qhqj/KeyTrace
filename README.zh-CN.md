@@ -1,6 +1,6 @@
 # 键迹 · KeyTrace
 
-[English](README.md) · [下载 v1.0.1](https://github.com/qhqj/KeyTrace/releases/tag/v1.0.1) · [隐私边界](PRIVACY.md) · [测试记录](docs/TESTING.md)
+[English](README.md) · [**Windows 版**](https://github.com/qhqj/KeyTraceWin/blob/main/README.zh-CN.md) · [下载 v1.0.1](https://github.com/qhqj/KeyTrace/releases/tag/v1.0.1) · [隐私边界](PRIVACY.md) · [测试记录](docs/TESTING.md)
 
 键迹是常驻 macOS 菜单栏的离线键盘与鼠标统计工具。可以查看一天里常用的按键、对比两段时间的输入习惯，也可以把年度统计导出为长图或 PDF。无需账号、网络或后台服务。
 
